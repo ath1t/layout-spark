@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Layout Spark — Random Layout Creator</title>
+  <meta name="description" content="Layout Spark is a single-file random poster-layout generator with 28 editorial compositions, four palettes, three formats, and SVG/PNG export." />
+  <link rel="canonical" href="https://ath1t.is-a.dev/layout-spark/" />
+  <meta name="theme-color" content="#ff5e3a" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Layout Spark — Random Layout Creator" />
+  <meta property="og:description" content="Generate strange, beautiful poster layouts and export them as SVG or PNG." />
+  <meta property="og:url" content="https://ath1t.is-a.dev/layout-spark/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Layout Spark — Random Layout Creator" />
+  <meta name="twitter:description" content="Generate strange, beautiful poster layouts and export them as SVG or PNG." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%23ff5e3a' stroke='%23121212' stroke-width='6'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E" />
   <style>
     :root { --ink: #121212; --paper: #f6f3ed; --card: #fffdfa; --accent: #ff5e3a; --line: #d5d0c8; --panel: #ebe7df; --grid: #e5e0d8; }
     body.dark { --ink: #f8f4ec; --paper: #1d1c1b; --card: #282625; --accent: #ff7859; --line: #4b4844; --panel: #252321; --grid: #35322f; }
@@ -25,7 +36,10 @@
     .primary { background: var(--accent); color: var(--ink); box-shadow: 4px 4px 0 var(--ink); transition: transform .15s, box-shadow .15s; }
     .primary:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
     .secondary { background: transparent; }
-    .secondary:hover { background: var(--ink); color: white; }
+    .secondary:hover { background: var(--ink); color: var(--paper); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
     .tips { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.55; color: color-mix(in srgb, var(--ink) 65%, transparent); }
     main { min-width: 0; padding: 28px; display: grid; grid-template-rows: auto 1fr; gap: 22px; overflow: hidden; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
@@ -69,12 +83,13 @@
         <label>Contact <input id="contact" value="hello@nova.studio / @novastudio" maxlength="48" /></label>
         <button class="primary" id="shuffle">✦ Generate layout</button>
         <button class="secondary" id="download">Download SVG</button>
+        <button class="secondary" id="downloadPng">Download PNG</button>
       </div>
       <p class="tips">Every generation keeps the same core building blocks—logo, headline, product, contact—and rearranges their scale, rotation, and position.</p>
     </aside>
     <main>
-      <div class="topbar"><p class="eyebrow">Random composition no. <span id="number">01</span></p><div class="view-controls" aria-label="Display controls"><button class="toggle active" id="desktopView">Desktop</button><button class="toggle" id="mobileView">Mobile</button><button class="toggle" id="themeToggle">Dark mode</button></div></div>
-      <div class="canvas-wrap"><section class="canvas" id="canvas" aria-label="Generated poster layout"></section></div>
+      <div class="topbar"><p class="eyebrow">Random composition no. <span id="number">01</span></p><div class="view-controls" aria-label="Display controls"><button class="toggle active" id="desktopView" aria-pressed="true">Desktop</button><button class="toggle" id="mobileView" aria-pressed="false">Mobile</button><button class="toggle" id="themeToggle" aria-pressed="false">Dark mode</button></div></div>
+      <div class="canvas-wrap"><section class="canvas" id="canvas" aria-label="Generated poster layout"></section><p class="sr-only" id="layoutStatus" aria-live="polite"></p></div>
     </main>
   </div>
   <script>
@@ -85,6 +100,7 @@
     const contentFields = ['brand', 'headline', 'product', 'contact'].map(id => document.querySelector(`#${id}`));
     let sequence = 0;
     let currentLayout;
+    let currentLayoutIndex = -1;
     const palettes = {
       mono: { paper: '#fffdfa', ink: '#121212', accent: '#ff5e3a', soft: '#f0ece4' },
       citrus: { paper: '#fff8d8', ink: '#12302b', accent: '#ff7a00', soft: '#b4e647' },
@@ -141,11 +157,18 @@
     }
     function render(newLayout = true) {
       const p = palettes[palette.value];
-      const layout = newLayout || !currentLayout ? layouts[Math.floor(Math.random() * layouts.length)] : currentLayout;
+      let layout = currentLayout;
+      if (newLayout || !currentLayout) {
+        let index = Math.floor(Math.random() * layouts.length);
+        if (layouts.length > 1) { while (index === currentLayoutIndex) index = Math.floor(Math.random() * layouts.length); }
+        currentLayoutIndex = index;
+        layout = layouts[index];
+      }
       const copy = content();
       currentLayout = layout;
       if (newLayout || sequence === 0) sequence += 1;
       number.textContent = String(sequence).padStart(2, '0');
+      document.querySelector('#layoutStatus').textContent = `Layout ${sequence}, ${layout.rule || 'Editorial balance'}, ${format.value} format.`;
       canvas.style.background = p.paper;
       canvas.style.setProperty('--canvas-ink', p.ink);
       canvas.innerHTML = block('logo', escapeHtml(copy.brand.toUpperCase()), layout.logo, p.soft)
@@ -154,7 +177,7 @@
         + block('contact', escapeHtml(copy.contact.toUpperCase()), layout.contact, p.soft)
         + layout.bits.map((item, index) => block('', `<span class="mini">Element ${index + 1}</span>`, item, index % 2 ? p.soft : 'transparent')).join('')
         + `<div class="edition">Issue ${String(sequence).padStart(3, '0')} · ${layout.rule || 'Editorial balance'}</div><div class="folio">Studio series / ${format.value}</div>`
-        + '<footer class="watermark">Developed by Htun Thit Oo @ 2026</footer>';
+        + '<footer class="watermark">Developed by Thio © 2026</footer>';
     }
     function setFormat() {
       canvas.style.aspectRatio = format.value === 'square' ? '1 / 1' : format.value === 'story' ? '9 / 16' : '4 / 5';
@@ -168,19 +191,72 @@
       canvas.classList.toggle('mobile-preview', isMobile);
       document.querySelector('#mobileView').classList.toggle('active', isMobile);
       document.querySelector('#desktopView').classList.toggle('active', !isMobile);
+      document.querySelector('#mobileView').setAttribute('aria-pressed', String(isMobile));
+      document.querySelector('#desktopView').setAttribute('aria-pressed', String(!isMobile));
     }
     document.querySelector('#desktopView').addEventListener('click', () => selectView(false));
     document.querySelector('#mobileView').addEventListener('click', () => selectView(true));
+    function applyTheme(dark) {
+      document.body.classList.toggle('dark', dark);
+      const toggle = document.querySelector('#themeToggle');
+      toggle.textContent = dark ? 'Light mode' : 'Dark mode';
+      toggle.setAttribute('aria-pressed', String(dark));
+      toggle.classList.toggle('active', dark);
+    }
+    const savedTheme = (() => { try { return localStorage.getItem('layout-spark-theme'); } catch { return null; } })();
+    applyTheme(savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.querySelector('#themeToggle').addEventListener('click', () => {
-      const dark = document.body.classList.toggle('dark');
-      document.querySelector('#themeToggle').textContent = dark ? 'Light mode' : 'Dark mode';
+      const dark = !document.body.classList.contains('dark');
+      applyTheme(dark);
+      try { localStorage.setItem('layout-spark-theme', dark ? 'dark' : 'light'); } catch {}
     });
     function escapeXml(value) {
       return value.replace(/[<>&'"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[character]);
     }
+    // <pure-fit>
+    function wrapText(text, maxChars) {
+      const words = String(text).split(/\s+/).filter(Boolean);
+      if (!words.length) return [''];
+      const lines = [];
+      let line = '';
+      for (let word of words) {
+        while (word.length > maxChars) {
+          if (line) { lines.push(line); line = ''; }
+          lines.push(word.slice(0, maxChars));
+          word = word.slice(maxChars);
+        }
+        if (!line) line = word;
+        else if ((line + ' ' + word).length <= maxChars) line += ' ' + word;
+        else { lines.push(line); line = word; }
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+    function fitText(label, boxWidth, boxHeight, baseFontSize) {
+      const padding = 24;
+      const availWidth = Math.max(20, boxWidth - padding);
+      const availHeight = Math.max(16, boxHeight - padding);
+      const charWidth = 0.64; // conservative for bold uppercase Arial
+      let fontSize = baseFontSize;
+      let lines = [];
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const maxChars = Math.max(1, Math.floor(availWidth / (fontSize * charWidth)));
+        lines = String(label).split('\n').flatMap(part => wrapText(part, maxChars));
+        const widest = Math.max(...lines.map(line => line.length)) * fontSize * charWidth;
+        const totalHeight = lines.length * fontSize * 1.02;
+        if (widest <= availWidth && totalHeight <= availHeight) break;
+        fontSize = Math.max(7, Math.floor(fontSize * Math.min(availWidth / widest, availHeight / totalHeight) * 0.98));
+        if (fontSize <= 7) {
+          const maxChars = Math.max(1, Math.floor(availWidth / (fontSize * charWidth)));
+          lines = String(label).split('\n').flatMap(part => wrapText(part, maxChars));
+          break;
+        }
+      }
+      return { lines, fontSize };
+    }
+    // </pure-fit>
     function createSvgBlock(item, label, fill, fontSize, paletteColor) {
       const [left, top, width, height, rotate] = item;
-      const svgWidth = 1000;
       const svgHeight = format.value === 'square' ? 1000 : format.value === 'story' ? 1778 : 1250;
       const x = left * 10;
       const y = top * svgHeight / 100;
@@ -188,10 +264,10 @@
       const blockHeight = height * svgHeight / 100;
       const centerX = x + blockWidth / 2;
       const centerY = y + blockHeight / 2;
-      const lines = label.split('\n');
-      const lineHeight = fontSize * 1.02;
-      const startY = centerY - ((lines.length - 1) * lineHeight) / 2 + fontSize * .36;
-      const text = lines.map((line, index) => `<text x="${centerX}" y="${startY + index * lineHeight}" text-anchor="middle" font-size="${fontSize}" font-weight="800" letter-spacing="${fontSize > 40 ? -3 : 1}">${escapeXml(line)}</text>`).join('');
+      const fitted = fitText(label, blockWidth, blockHeight, fontSize);
+      const lineHeight = fitted.fontSize * 1.02;
+      const startY = centerY - ((fitted.lines.length - 1) * lineHeight) / 2 + fitted.fontSize * .36;
+      const text = fitted.lines.map((line, index) => `<text x="${centerX}" y="${startY + index * lineHeight}" text-anchor="middle" font-size="${fitted.fontSize}" font-weight="800" letter-spacing="${fitted.fontSize > 40 ? -2 : 1}">${escapeXml(line)}</text>`).join('');
       return `<g transform="rotate(${rotate} ${centerX} ${centerY})"><rect x="${x}" y="${y}" width="${blockWidth}" height="${blockHeight}" fill="${fill}" stroke="${paletteColor.ink}" stroke-width="2"/>${text}</g>`;
     }
     function createSvg() {
@@ -199,7 +275,7 @@
       const copy = content();
       const svgHeight = format.value === 'square' ? 1000 : format.value === 'story' ? 1778 : 1250;
       const bits = currentLayout.bits.map((item, index) => createSvgBlock(item, `ELEMENT ${index + 1}`, index % 2 ? p.soft : p.paper, 14, p)).join('');
-      return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${svgHeight}" viewBox="0 0 1000 ${svgHeight}" role="img" aria-label="Random Layout Spark composition"><rect width="1000" height="${svgHeight}" fill="${p.paper}"/><g font-family="Arial, Helvetica, sans-serif" fill="${p.ink}"><text x="980" y="28" text-anchor="end" font-size="11" font-weight="800" letter-spacing="2">ISSUE ${String(sequence).padStart(3, '0')} · ${(currentLayout.rule || 'EDITORIAL BALANCE').toUpperCase()}</text>${createSvgBlock(currentLayout.logo, copy.brand.toUpperCase(), p.soft, 55, p)}${createSvgBlock(currentLayout.headline, headlineLines(copy.headline).join('\n'), p.paper, 70, p)}${createSvgBlock(currentLayout.product, copy.product.toUpperCase().replace(/\s+/g, '\n'), p.accent, 60, p)}${createSvgBlock(currentLayout.contact, copy.contact.toUpperCase(), p.soft, 20, p)}${bits}<path d="M18 ${svgHeight - 23}h32" stroke="${p.ink}" stroke-width="2"/><text x="60" y="${svgHeight - 18}" font-size="11" font-weight="800" letter-spacing="1">STUDIO SERIES / ${format.value.toUpperCase()}</text><text x="984" y="${svgHeight - 18}" text-anchor="end" font-size="11" font-weight="700" letter-spacing="1" opacity=".68">DEVELOPED BY HTUN THIT OO @ 2026</text></g></svg>`;
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${svgHeight}" viewBox="0 0 1000 ${svgHeight}" role="img" aria-label="Random Layout Spark composition"><rect width="1000" height="${svgHeight}" fill="${p.paper}"/><g font-family="Arial, Helvetica, sans-serif" fill="${p.ink}"><text x="980" y="28" text-anchor="end" font-size="11" font-weight="800" letter-spacing="2">ISSUE ${String(sequence).padStart(3, '0')} · ${(currentLayout.rule || 'EDITORIAL BALANCE').toUpperCase()}</text>${createSvgBlock(currentLayout.logo, copy.brand.toUpperCase(), p.soft, 55, p)}${createSvgBlock(currentLayout.headline, headlineLines(copy.headline).join('\n'), p.paper, 70, p)}${createSvgBlock(currentLayout.product, copy.product.toUpperCase().replace(/\s+/g, '\n'), p.accent, 60, p)}${createSvgBlock(currentLayout.contact, copy.contact.toUpperCase(), p.soft, 20, p)}${bits}<path d="M18 ${svgHeight - 23}h32" stroke="${p.ink}" stroke-width="2"/><text x="60" y="${svgHeight - 18}" font-size="11" font-weight="800" letter-spacing="1">STUDIO SERIES / ${format.value.toUpperCase()}</text><text x="984" y="${svgHeight - 18}" text-anchor="end" font-size="11" font-weight="700" letter-spacing="1" opacity=".68">DEVELOPED BY THIO © 2026</text></g></svg>`;
     }
     document.querySelector('#download').addEventListener('click', () => {
       const blob = new Blob([createSvg()], { type: 'image/svg+xml;charset=utf-8' });
@@ -210,6 +286,30 @@
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 0);
+    });
+    document.querySelector('#downloadPng').addEventListener('click', () => {
+      const svgHeight = format.value === 'square' ? 1000 : format.value === 'story' ? 1778 : 1250;
+      const url = URL.createObjectURL(new Blob([createSvg()], { type: 'image/svg+xml;charset=utf-8' }));
+      const image = new Image();
+      image.onload = () => {
+        const scale = 2;
+        const pngCanvas = document.createElement('canvas');
+        pngCanvas.width = 1000 * scale;
+        pngCanvas.height = svgHeight * scale;
+        pngCanvas.getContext('2d').drawImage(image, 0, 0, pngCanvas.width, pngCanvas.height);
+        URL.revokeObjectURL(url);
+        pngCanvas.toBlob(blob => {
+          if (!blob) return;
+          const link = document.createElement('a');
+          link.download = `layout-spark-${format.value}-${String(sequence).padStart(2, '0')}.png`;
+          link.href = URL.createObjectURL(blob);
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 0);
+        }, 'image/png');
+      };
+      image.src = url;
     });
     render();
   </script>
